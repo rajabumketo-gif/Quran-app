@@ -10,6 +10,7 @@
 body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
 h1{font-size:1.4rem;color:var(--accent)}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.back{position:sticky;top:8px;background:var(--bg)}
 .sura{display:block;width:100%;text-align:left;margin-bottom:8px}
 .aya{border-bottom:1px solid var(--line);padding:14px 0}
 .ar{direction:rtl;font-size:1.8rem;line-height:2.2}
@@ -22,6 +23,7 @@ button{font:inherit;color:inherit;background:none;border:1px solid var(--line);b
 const API = "https://api.alquran.cloud/v1";
 const app = document.getElementById("app");
 const player = new Audio();
+let listY = 0, fromList = false;
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -47,11 +49,13 @@ async function showList() {
   app.textContent = "Inapakia…";
   try {
     const suras = await get("/surah");
+    if (location.hash) return;
     app.replaceChildren(...suras.map(s => {
       const b = el("button", "sura", s.number + ". " + s.englishName + "  " + s.name);
-      b.onclick = () => showSura(s.number);
+      b.onclick = () => { listY = scrollY; fromList = true; location.hash = s.number; };
       return b;
     }));
+    scrollTo(0, listY);
   } catch { fail(showList); }
 }
 
@@ -59,8 +63,9 @@ async function showSura(n) {
   app.textContent = "Inapakia…";
   try {
     const [ar, sw, au] = await get("/surah/" + n + "/editions/quran-uthmani,sw.barwani,ar.alafasy");
-    const back = el("button", "", "Rudi kwenye sura");
-    back.onclick = showList;
+    if (location.hash !== "#" + n) return;
+    const back = el("button", "back", "← Rudi kwenye sura");
+    back.onclick = () => { if (fromList) history.back(); else location.hash = ""; };
     app.replaceChildren(back, el("h2", "", ar.englishName));
     ar.ayahs.forEach((a, i) => {
       const box = el("div", "aya");
@@ -73,7 +78,13 @@ async function showSura(n) {
   } catch { fail(() => showSura(n)); }
 }
 
-showList();
+function route() {
+  const n = Number(location.hash.slice(1));
+  player.pause();
+  if (n) showSura(n); else showList();
+}
+addEventListener("hashchange", route);
+route();
 </script>
 </body>
 </html>
