@@ -11,12 +11,15 @@ body{margin:0 auto;max-width:640px;padding:16px 16px 140px;background:var(--bg);
 h1{font-size:1.4rem;color:var(--accent)}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
 .bar{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
-.bar button{padding:8px 10px;font-size:.9rem}
+.bar button{min-width:44px;padding:8px;font-size:1.1rem}
+.bar button[aria-pressed=true]{border-color:var(--accent);background:rgba(98,201,171,.25)}
+.arabu .aya p{display:none}
+.ar[data-n]::after{content:" " attr(data-n);color:var(--accent)}
 ::highlight(soma){background-color:rgba(230,180,40,.4)}
 .now{background:rgba(230,180,40,.25)}
 .sura{display:block;width:100%;text-align:left;margin-bottom:8px}
 .aya{border-bottom:1px solid var(--line);padding:14px 0}
-.ar{direction:rtl;font-size:1.8rem;line-height:2.2}
+.ar{direction:rtl;font-size:var(--ar,1.8rem);line-height:2.2}
 </style>
 </head>
 <body>
@@ -26,6 +29,19 @@ button{font:inherit;color:inherit;background:none;border:1px solid var(--line);b
 const API = "https://api.alquran.cloud/v1";
 const app = document.getElementById("app");
 const player = new Audio();
+const PLAY = "▶\uFE0E", PAUSE = "⏸\uFE0E";
+let size = 1.8;
+let arabicOnly = false;
+try {
+  size = Number(localStorage.getItem("size")) || size;
+  arabicOnly = localStorage.getItem("arabu") === "1";
+} catch {}
+function save(k, v) { try { localStorage.setItem(k, v); } catch {} }
+function look() {
+  document.documentElement.style.setProperty("--ar", size + "rem");
+  document.body.classList.toggle("arabu", arabicOnly);
+}
+look();
 let listY = 0, speed = 1, frame = 0;
 
 function el(tag, cls, text) {
@@ -70,10 +86,10 @@ async function showSura(n) {
     app.replaceChildren(el("h2", "", ar.englishName));
     const rows = [];
     let now = -1;
-    const main = el("button", "", "▶ Sikiliza");
-    const again = el("button", "", "↺ Anza upya");
-    const slow = el("button", "", "− Polepole");
-    const fast = el("button", "", "+ Haraka");
+    const main = el("button", "", PLAY);
+    const again = el("button", "", "↺");
+    const slow = el("button", "", "🐢");
+    const fast = el("button", "", "🐇");
     const rate = el("span", "", speed + "x");
 
     const playAt = i => {
@@ -84,11 +100,11 @@ async function showSura(n) {
       player.play().catch(() => {});
       rows[i].box.scrollIntoView({ behavior: "smooth", block: "center" });
     };
-    player.onplay = () => { main.textContent = "⏸ Simamisha"; cancelAnimationFrame(frame); paint(); };
-    player.onpause = () => { main.textContent = "▶ Endelea"; };
+    player.onplay = () => { main.textContent = PAUSE; cancelAnimationFrame(frame); paint(); };
+    player.onpause = () => { main.textContent = PLAY; };
     player.onended = () => {
       if (now + 1 < rows.length) playAt(now + 1);
-      else { now = -1; clearMark(); main.textContent = "▶ Sikiliza"; }
+      else { now = -1; clearMark(); main.textContent = PLAY; }
     };
     function paint() {
       if (now < 0 || !rows[now]) return;
@@ -120,12 +136,33 @@ async function showSura(n) {
       }
       const text = el("div", "ar", t);
       box.append(text, el("p", "", a.numberInSurah + ". " + sw.ayahs[i].text));
+      text.dataset.n = "﴿" + a.numberInSurah.toLocaleString("ar-EG") + "﴾";
       box.onclick = () => playAt(i);
       rows.push({ box, text });
       app.append(box);
     });
     const bar = el("div", "bar");
-    bar.append(main, again, slow, rate, fast);
+    const only = el("button", "", "📖");
+    only.setAttribute("aria-pressed", arabicOnly);
+    only.onclick = () => {
+      arabicOnly = !arabicOnly;
+      save("arabu", arabicOnly ? "1" : "0");
+      only.setAttribute("aria-pressed", arabicOnly);
+      look();
+    };
+    const resize = d => {
+      size = Math.min(3.5, Math.max(1.2, size + d));
+      save("size", size);
+      look();
+    };
+    const smaller = el("button", "", "A−");
+    const bigger = el("button", "", "A+");
+    smaller.onclick = () => resize(-0.2);
+    bigger.onclick = () => resize(0.2);
+    [[main, "Sikiliza au simamisha"], [again, "Anza upya"], [slow, "Punguza kasi"], [fast, "Ongeza kasi"],
+     [only, "Kiarabu pekee"], [smaller, "Punguza maandishi"], [bigger, "Kuza maandishi"]]
+      .forEach(([b, label]) => { b.setAttribute("aria-label", label); b.title = label; });
+    bar.append(main, again, slow, rate, fast, only, smaller, bigger);
     app.append(bar);
     scrollTo(0, 0);
   } catch { fail(() => showSura(n)); }
