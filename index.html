@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="sw">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quran kwa Kiswahili</title>
+<style>
+:root{--bg:#f3f8f6;--fg:#10302a;--line:#c5dad3;--accent:#0b6b55}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#0c1f1b;--fg:#e4f1ec;--line:#27473f;--accent:#62c9ab}}
+body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
+h1{font-size:1.4rem;color:var(--accent)}
+button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.sura{display:block;width:100%;text-align:left;margin-bottom:8px}
+.aya{border-bottom:1px solid var(--line);padding:14px 0}
+.ar{direction:rtl;font-size:1.8rem;line-height:2.2}
+</style>
+</head>
+<body>
+<h1>Quran kwa Kiswahili</h1>
+<div id="app">Inapakia…</div>
+<script>
+const API = "https://api.alquran.cloud/v1";
+const app = document.getElementById("app");
+const player = new Audio();
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text) e.textContent = text;
+  return e;
+}
+
+async function get(path) {
+  const r = await fetch(API + path);
+  if (!r.ok) throw new Error();
+  return (await r.json()).data;
+}
+
+function fail(retry) {
+  const b = el("button", "", "Imeshindikana. Angalia intaneti, kisha bonyeza hapa.");
+  b.onclick = retry;
+  app.replaceChildren(b);
+}
+
+async function showList() {
+  player.pause();
+  app.textContent = "Inapakia…";
+  try {
+    const suras = await get("/surah");
+    app.replaceChildren(...suras.map(s => {
+      const b = el("button", "sura", s.number + ". " + s.englishName + "  " + s.name);
+      b.onclick = () => showSura(s.number);
+      return b;
+    }));
+  } catch { fail(showList); }
+}
+
+async function showSura(n) {
+  app.textContent = "Inapakia…";
+  try {
+    const [ar, sw, au] = await get("/surah/" + n + "/editions/quran-uthmani,sw.barwani,ar.alafasy");
+    const back = el("button", "", "Rudi kwenye sura");
+    back.onclick = showList;
+    app.replaceChildren(back, el("h2", "", ar.englishName));
+    ar.ayahs.forEach((a, i) => {
+      const box = el("div", "aya");
+      const play = el("button", "", "Sikiliza aya " + a.numberInSurah);
+      play.onclick = () => { player.src = au.ayahs[i].audio; player.play(); };
+      box.append(el("div", "ar", a.text), el("p", "", sw.ayahs[i].text), play);
+      app.append(box);
+    });
+    scrollTo(0, 0);
+  } catch { fail(() => showSura(n)); }
+}
+
+showList();
+</script>
+</body>
+</html>
