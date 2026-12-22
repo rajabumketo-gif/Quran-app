@@ -10,7 +10,7 @@
 body{margin:0 auto;max-width:640px;padding:16px;background:var(--bg);color:var(--fg);font:17px/1.6 system-ui,sans-serif}
 h1{font-size:1.4rem;color:var(--accent)}
 button{font:inherit;color:inherit;background:none;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
-.back{position:sticky;top:8px;background:var(--bg)}
+.bar{position:sticky;top:0;display:flex;flex-wrap:wrap;gap:8px;padding:8px 0;background:var(--bg)}
 .sura{display:block;width:100%;text-align:left;margin-bottom:8px}
 .aya{border-bottom:1px solid var(--line);padding:14px 0}
 .ar{direction:rtl;font-size:1.8rem;line-height:2.2}
@@ -64,14 +64,34 @@ async function showSura(n) {
   try {
     const [ar, sw, au] = await get("/surah/" + n + "/editions/quran-uthmani,sw.barwani,ar.alafasy");
     if (location.hash !== "#" + n) return;
-    const back = el("button", "back", "← Rudi kwenye sura");
+    const back = el("button", "", "← Rudi kwenye sura");
     back.onclick = () => { if (fromList) history.back(); else location.hash = ""; };
-    app.replaceChildren(back, el("h2", "", ar.englishName));
+    const all = el("button", "", "▶ Sikiliza sura nzima");
+    const boxes = [];
+    const playAt = i => {
+      player.src = au.ayahs[i].audio;
+      player.play();
+      player.onended = () => {
+        if (i + 1 < boxes.length) playAt(i + 1);
+        else all.textContent = "▶ Sikiliza sura nzima";
+      };
+      all.textContent = "⏸ Simamisha";
+      boxes[i].scrollIntoView({ behavior: "smooth", block: "center" });
+    };
+    all.onclick = () => {
+      if (!player.paused) { player.pause(); all.textContent = "▶ Endelea"; }
+      else if (all.textContent === "▶ Endelea") { player.play(); all.textContent = "⏸ Simamisha"; }
+      else playAt(0);
+    };
+    const bar = el("div", "bar");
+    bar.append(back, all);
+    app.replaceChildren(bar, el("h2", "", ar.englishName));
     ar.ayahs.forEach((a, i) => {
       const box = el("div", "aya");
       const play = el("button", "", "Sikiliza aya " + a.numberInSurah);
-      play.onclick = () => { player.src = au.ayahs[i].audio; player.play(); };
+      play.onclick = () => playAt(i);
       box.append(el("div", "ar", a.text), el("p", "", sw.ayahs[i].text), play);
+      boxes.push(box);
       app.append(box);
     });
     scrollTo(0, 0);
